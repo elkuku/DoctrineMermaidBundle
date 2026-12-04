@@ -6,6 +6,7 @@ namespace KuKu\DoctrineMermaidBundle\Command;
 
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\Persistence\ManagerRegistry;
+use KuKu\DoctrineMermaidBundle\Diagram\DiagramOptions;
 use KuKu\DoctrineMermaidBundle\Diagram\ErDiagramGenerator;
 use KuKu\DoctrineMermaidBundle\Diagram\MarkdownInjector;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -31,6 +32,7 @@ final class MermaidCommand extends Command
         private readonly ?string $entityManager = null,
         private readonly array $exclude = [],
         private readonly ?string $output = null,
+        private readonly DiagramOptions $options = new DiagramOptions(),
     ) {
         parent::__construct();
     }
@@ -40,6 +42,9 @@ final class MermaidCommand extends Command
         $this
             ->addOption('em', null, InputOption::VALUE_REQUIRED, 'The entity manager to read (default: the configured one)')
             ->addOption('exclude', 'x', InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'A table to leave out (default: the configured list)')
+            ->addOption('title', null, InputOption::VALUE_REQUIRED, 'A title above the diagram')
+            ->addOption('direction', null, InputOption::VALUE_REQUIRED, 'The layout direction: '.\implode(', ', DiagramOptions::DIRECTIONS))
+            ->addOption('theme', null, InputOption::VALUE_REQUIRED, 'The Mermaid theme: '.\implode(', ', DiagramOptions::THEMES).'. Without it, GitHub follows the reader\'s light or dark mode')
             ->addOption('output', 'o', InputOption::VALUE_REQUIRED, 'Where to write the diagram: a .md file gets it between its marker comments, any other file gets the bare diagram, "-" prints it (default: the configured file, else print)')
             ->setHelp(<<<'HELP'
                 The <info>%command.name%</info> command reads the Doctrine mapping, so it needs no database.
@@ -72,7 +77,19 @@ final class MermaidCommand extends Command
         // An option that was not given is an empty list: only then use the configured list.
         $exclude = [] === $exclude ? $this->exclude : $exclude;
 
-        $diagram = $this->generator->generate($entityManager->getMetadataFactory()->getAllMetadata(), $exclude);
+        try {
+            $options = new DiagramOptions(
+                $this->stringOption($input, 'title') ?? $this->options->title,
+                $this->stringOption($input, 'direction') ?? $this->options->direction,
+                $this->stringOption($input, 'theme') ?? $this->options->theme,
+            );
+        } catch (\InvalidArgumentException $exception) {
+            $io->error($exception->getMessage());
+
+            return Command::INVALID;
+        }
+
+        $diagram = $this->generator->generate($entityManager->getMetadataFactory()->getAllMetadata(), $exclude, $options);
 
         /** @var string|null $target */
         $target = $input->getOption('output') ?? $this->output;
@@ -113,5 +130,12 @@ final class MermaidCommand extends Command
         $io->success(\sprintf('Wrote the diagram to %s.', $target));
 
         return Command::SUCCESS;
+    }
+
+    private function stringOption(InputInterface $input, string $name): ?string
+    {
+        $value = $input->getOption($name);
+
+        return \is_string($value) ? $value : null;
     }
 }

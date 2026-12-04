@@ -6,6 +6,7 @@ namespace KuKu\DoctrineMermaidBundle\Diagram;
 
 use Doctrine\ORM\Mapping\ClassMetadata;
 use Doctrine\ORM\Mapping\DiscriminatorColumnMapping;
+use Doctrine\ORM\Mapping\FieldMapping;
 use Doctrine\ORM\Mapping\JoinColumnMapping;
 use Doctrine\ORM\Mapping\ManyToManyOwningSideMapping;
 use Doctrine\ORM\Mapping\ToOneOwningSideMapping;
@@ -36,7 +37,7 @@ final class ErDiagramGenerator
      * @param list<ClassMetadata<object>> $metadata
      * @param list<string>                $exclude  table names to leave out
      */
-    public function generate(array $metadata, array $exclude = []): string
+    public function generate(array $metadata, array $exclude = [], DiagramOptions $options = new DiagramOptions()): string
     {
         $this->metadata = [];
         $this->tables = [];
@@ -57,7 +58,7 @@ final class ErDiagramGenerator
             $this->addEntity($classMetadata);
         }
 
-        return $this->render($exclude);
+        return $this->render($exclude, $options);
     }
 
     /**
@@ -66,6 +67,8 @@ final class ErDiagramGenerator
     private function addEntity(ClassMetadata $metadata): void
     {
         $table = $this->getTable($metadata->getTableName());
+        // All classes of a single table inheritance share the table: name it after the root class.
+        $table->label ??= $this->shortName($metadata->isInheritanceTypeSingleTable() ? $metadata->rootEntityName : $metadata->name);
         $isJoinedChild = $metadata->isInheritanceTypeJoined() && $metadata->name !== $metadata->rootEntityName;
         // Columns of a single table subclass must allow NULL: rows of other classes don't fill them.
         $isSingleTableChild = $metadata->isInheritanceTypeSingleTable() && $metadata->name !== $metadata->rootEntityName;
@@ -75,8 +78,9 @@ final class ErDiagramGenerator
         }
 
         if ($metadata->discriminatorColumn instanceof DiscriminatorColumnMapping && !$isJoinedChild) {
-            $table->addColumn($metadata->discriminatorColumn->name, $metadata->discriminatorColumn->type, false)
-                ->note = 'discriminator';
+            $discriminator = $metadata->discriminatorColumn;
+            $table->addColumn($discriminator->name, $this->formatType($discriminator->type, $discriminator->length), false)
+                ->addNote('discriminator');
         }
 
         foreach ($metadata->fieldMappings as $field) {
@@ -84,13 +88,15 @@ final class ErDiagramGenerator
                 continue;
             }
             $nullable = ($isSingleTableChild && null === $field->inherited) || true === $field->nullable;
-            $column = $table->addColumn($field->columnName, $field->type, $nullable);
+            $column = $table->addColumn($field->columnName, $this->formatType($field->type, $field->length, $field->precision, $field->scale), $nullable);
             if (true === $field->id) {
                 $column->addKey('PK');
+                $column->addNote($metadata->usesIdGenerator() ? 'generated' : null);
             }
             if (true === $field->unique) {
                 $column->addKey('UK');
             }
+            $this->addFieldNotes($column, $field);
         }
 
         foreach ($metadata->associationMappings as $association) {
@@ -159,7 +165,7 @@ final class ErDiagramGenerator
         $this->relations[] = new Relation(
             $target->getTableName(),
             $metadata->getTableName(),
-            $association->fieldName,
+            $this->relationLabel($association->fieldName, $association->inversedBy),
             parentOptional: $nullable,
             many: !$association->isOneToOne(),
         );
@@ -188,7 +194,7 @@ final class ErDiagramGenerator
 
         $this->relations[] = new Relation($metadata->getTableName(), $joinTable->name, $association->fieldName);
         if (null !== $target) {
-            $this->relations[] = new Relation($target->getTableName(), $joinTable->name, $association->fieldName);
+            $this->relations[] = new Relation($target->getTableName(), $joinTable->name, $association->inversedBy ?? $association->fieldName);
         }
     }
 
@@ -225,6 +231,57 @@ final class ErDiagramGenerator
         return 'integer';
     }
 
+    private function addFieldNotes(Column $column, FieldMapping $field): void
+    {
+        if (null !== $field->enumType) {
+            $column->addNote('enum '.$this->shortName($field->enumType));
+        }
+        if (null !== $field->generated) {
+            $column->addNote('generated');
+        }
+
+        $default = $field->default ?? $field->options['default'] ?? null;
+        if (\is_scalar($default)) {
+            $column->addNote('default '.match (true) {
+                \is_bool($default) => $default ? 'true' : 'false',
+                \is_string($default) => "'".$default."'",
+                default => (string) $default,
+            });
+        }
+
+        $comment = $field->options['comment'] ?? null;
+        if (\is_string($comment)) {
+            $column->addNote($comment);
+        }
+    }
+
+    /**
+     * The type with its size, such as "string(100)" or "decimal(10,2)".
+     */
+    private function formatType(string $type, ?int $length = null, ?int $precision = null, ?int $scale = null): string
+    {
+        if (null !== $precision && $precision > 0) {
+            return \sprintf('%s(%d,%d)', $type, $precision, $scale ?? 0);
+        }
+
+        return null !== $length && $length > 0 ? \sprintf('%s(%d)', $type, $length) : $type;
+    }
+
+    /**
+     * The owning field, and the inverse field where the relation has one.
+     */
+    private function relationLabel(string $fieldName, ?string $inversedBy): string
+    {
+        return null === $inversedBy ? $fieldName : $fieldName.' / '.$inversedBy;
+    }
+
+    private function shortName(string $className): string
+    {
+        $position = \strrpos($className, '\\');
+
+        return false === $position ? $className : \substr($className, $position + 1);
+    }
+
     private function getTable(string $name): Table
     {
         return $this->tables[$name] ??= new Table($name);
@@ -233,22 +290,22 @@ final class ErDiagramGenerator
     /**
      * @param list<string> $exclude
      */
-    private function render(array $exclude): string
+    private function render(array $exclude, DiagramOptions $options): string
     {
         $tables = \array_filter($this->tables, static fn (Table $table): bool => !\in_array($table->name, $exclude, true));
         \ksort($tables, \SORT_STRING | \SORT_FLAG_CASE);
 
-        $lines = ['erDiagram'];
+        $lines = [...$this->frontMatter($options), 'erDiagram'];
 
         foreach ($tables as $table) {
-            $lines[] = '    '.$this->entityName($table->name).' {';
+            $lines[] = '    '.$this->entityName($table).' {';
             foreach ($table->getColumns() as $column) {
-                $line = '        '.$this->identifier($column->type).' '.$this->identifier($column->name);
+                $line = '        '.$this->typeName($column->type).' '.$this->identifier($column->name);
                 $keys = $column->getKeys();
                 if ([] !== $keys) {
                     $line .= ' '.\implode(', ', $keys);
                 }
-                $notes = \array_filter([$column->nullable ? 'nullable' : null, $column->note]);
+                $notes = $column->getNotes();
                 if ([] !== $notes) {
                     $line .= ' "'.\str_replace('"', "'", \implode(', ', $notes)).'"';
                 }
@@ -277,13 +334,50 @@ final class ErDiagramGenerator
     }
 
     /**
-     * The entity's name, with its real table name as an alias where Mermaid can't show it as is.
+     * Mermaid's configuration block, which goes before the diagram.
+     *
+     * @return list<string>
      */
-    private function entityName(string $tableName): string
+    private function frontMatter(DiagramOptions $options): array
     {
-        $identifier = $this->identifier($tableName);
+        $lines = [];
+        if (null !== $options->title) {
+            // A JSON string is a valid YAML string.
+            $lines[] = 'title: '.\json_encode($options->title, \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES | \JSON_THROW_ON_ERROR);
+        }
+        if (null !== $options->theme || null !== $options->direction) {
+            $lines[] = 'config:';
+            if (null !== $options->theme) {
+                $lines[] = '  theme: '.$options->theme;
+            }
+            if (null !== $options->direction) {
+                $lines[] = '  er:';
+                $lines[] = '    layoutDirection: '.$options->direction;
+            }
+        }
 
-        return $identifier === $tableName ? $identifier : \sprintf('%s["%s"]', $identifier, \str_replace('"', "'", $tableName));
+        return [] === $lines ? [] : ['---', ...$lines, '---'];
+    }
+
+    /**
+     * The table's name for Mermaid, with a label that shows the entity and the real table name.
+     */
+    private function entityName(Table $table): string
+    {
+        $identifier = $this->identifier($table->name);
+        $label = null === $table->label || $table->label === $table->name ? $table->name : \sprintf('%s (%s)', $table->label, $table->name);
+
+        return $identifier === $label ? $identifier : \sprintf('%s["%s"]', $identifier, \str_replace('"', "'", $label));
+    }
+
+    /**
+     * Like identifier(), plus the parentheses and comma of a size.
+     */
+    private function typeName(string $type): string
+    {
+        $name = (string) \preg_replace('/[^A-Za-z0-9_(),-]/', '_', $type);
+
+        return 1 === \preg_match('/^[A-Za-z_]/', $name) ? $name : '_'.$name;
     }
 
     /**

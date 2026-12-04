@@ -4,7 +4,9 @@ Draws an ER diagram of your Doctrine entities as [Mermaid](https://mermaid.js.or
 
 - Reads the Doctrine mapping only: no database, no Java, no PlantUML server.
 - The diagram is text, so changes to it show up in your diffs.
-- Columns with their type and `PK`, `FK`, `UK` keys, nullable columns, one-to-one, many-to-one and many-to-many relations (with their join tables), single table and joined inheritance, embeddables and mapped superclasses.
+- Each table shows its entity, and each column its type and size (`string(100)`, `decimal(10,2)`), its `PK`, `FK` and `UK` keys, and notes: nullable, generated, enum class, default value and the column comment.
+- Relations show both fields where the relation is bidirectional (`author / posts`).
+- Supports one-to-one, many-to-one and many-to-many relations (with their join tables), single table and joined inheritance, embeddables and mapped superclasses.
 
 ## Install
 
@@ -49,6 +51,9 @@ Any other file name gets the bare diagram, for example `--output=docs/schema.mmd
 | --- | --- |
 | `--output`, `-o` | A `.md` file gets the diagram between its marker lines, any other file gets the bare diagram, `-` prints it. |
 | `--exclude`, `-x` | A table to leave out, with its relations. Repeat it for more tables. |
+| `--title` | A title above the diagram. |
+| `--direction` | The layout direction: `TB` (Mermaid's default), `BT`, `LR` or `RL`. |
+| `--theme` | The Mermaid theme: `default`, `neutral`, `dark`, `forest` or `base`. Without it, GitHub follows the reader's light or dark mode. |
 | `--em` | The entity manager to read. |
 
 ## Configuration
@@ -63,37 +68,76 @@ when@dev:
         output: '%kernel.project_dir%/README.md'
         # Tables to leave out
         exclude: []
+        # A title above the diagram
+        title: null
+        # TB, BT, LR or RL (default: Mermaid's choice, top to bottom)
+        direction: null
+        # default, neutral, dark, forest or base (default: GitHub follows light or dark mode)
+        theme: null
         # The entity manager to read (default: the default one)
         entity_manager: null
 ```
 
 ## Example
 
+The diagram of this bundle's test entities:
+
 ```mermaid
+---
+title: Example
+---
 erDiagram
+    Animal {
+        integer id PK "generated"
+        string(255) type "discriminator"
+        string name
+    }
+    Dog {
+        integer id PK, FK
+        boolean goodBoy
+    }
     Post {
-        integer id PK
+        integer id PK "generated"
         text body
         integer author_id FK
         integer editor_id FK "nullable"
-    }
-    Tag {
-        integer id PK
-        string name UK
     }
     post_tag {
         integer post_id PK, FK
         integer tag_id PK, FK
     }
-    user {
-        integer id PK
-        string email UK
-        string nickname "nullable"
+    Profile {
+        integer id PK "generated"
+        integer user_id FK, UK "nullable"
     }
+    Tag {
+        integer id PK "generated"
+        string(30) name UK
+    }
+    user["User (user)"] {
+        integer id PK "generated"
+        datetime_immutable createdAt
+        string email UK
+        string(50) nickname "nullable"
+        string(20) status "enum Status, default 'active'"
+        decimal(10,2) balance "in USD"
+        boolean newsletter "default true"
+        string address_city "nullable"
+    }
+    Vehicle {
+        integer id PK "generated"
+        string(255) kind "discriminator"
+        integer owner_id FK
+        integer seats "nullable"
+        float payload "nullable"
+    }
+    Animal ||--o| Dog : "extends"
     Post ||--o{ post_tag : "tags"
     Tag ||--o{ post_tag : "tags"
     user |o--o{ Post : "editor"
-    user ||--o{ Post : "author"
+    user |o--o| Profile : "user"
+    user ||--o{ Post : "author / posts"
+    user ||--o{ Vehicle : "owner"
 ```
 
 ## Development

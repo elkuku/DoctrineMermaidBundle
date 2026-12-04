@@ -16,8 +16,13 @@ final class Table
      */
     private array $columns = [];
 
-    public function __construct(public readonly string $name)
-    {
+    /**
+     * @param string|null $label the entity's name, shown next to the table name
+     */
+    public function __construct(
+        public readonly string $name,
+        public ?string $label = null,
+    ) {
     }
 
     /**

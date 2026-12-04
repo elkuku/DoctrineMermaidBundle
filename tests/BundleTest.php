@@ -21,12 +21,13 @@ final class BundleTest extends TestCase
         $container->setParameter('kernel.environment', 'test');
         $container->setParameter('kernel.build_dir', \sys_get_temp_dir());
 
-        $extension->load([['exclude' => ['sessions'], 'output' => '/app/README.md']], $container);
+        $extension->load([['exclude' => ['sessions'], 'output' => '/app/README.md', 'title' => 'App', 'direction' => 'LR']], $container);
 
         $command = $container->getDefinition('kuku_doctrine_mermaid.command');
         self::assertTrue($command->hasTag('console.command'));
         self::assertNull($command->getArgument(3));
         self::assertSame(['sessions'], $command->getArgument(4));
         self::assertSame('/app/README.md', $command->getArgument(5));
+        self::assertSame(['App', 'LR', null], $container->getDefinition('kuku_doctrine_mermaid.options')->getArguments());
     }
 }

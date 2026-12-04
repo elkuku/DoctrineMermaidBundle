@@ -1,7 +1,7 @@
 erDiagram
     Animal {
-        integer id PK
-        string type "discriminator"
+        integer id PK "generated"
+        string(255) type "discriminator"
         string name
     }
     Dog {
@@ -9,7 +9,7 @@ erDiagram
         boolean goodBoy
     }
     Post {
-        integer id PK
+        integer id PK "generated"
         text body
         integer author_id FK
         integer editor_id FK "nullable"
@@ -19,23 +19,26 @@ erDiagram
         integer tag_id PK, FK
     }
     Profile {
-        integer id PK
+        integer id PK "generated"
         integer user_id FK, UK "nullable"
     }
     Tag {
-        integer id PK
-        string name UK
+        integer id PK "generated"
+        string(30) name UK
     }
-    user {
-        integer id PK
+    user["User (user)"] {
+        integer id PK "generated"
         datetime_immutable createdAt
         string email UK
-        string nickname "nullable"
+        string(50) nickname "nullable"
+        string(20) status "enum Status, default 'active'"
+        decimal(10,2) balance "in USD"
+        boolean newsletter "default true"
         string address_city "nullable"
     }
     Vehicle {
-        integer id PK
-        string kind "discriminator"
+        integer id PK "generated"
+        string(255) kind "discriminator"
         integer owner_id FK
         integer seats "nullable"
         float payload "nullable"
@@ -45,5 +48,5 @@ erDiagram
     Tag ||--o{ post_tag : "tags"
     user |o--o{ Post : "editor"
     user |o--o| Profile : "user"
-    user ||--o{ Post : "author"
+    user ||--o{ Post : "author / posts"
     user ||--o{ Vehicle : "owner"

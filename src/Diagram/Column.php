@@ -16,11 +16,15 @@ final class Column
      */
     private array $keys = [];
 
+    /**
+     * @var array<string, true>
+     */
+    private array $notes = [];
+
     public function __construct(
         public readonly string $name,
         public readonly string $type,
         public bool $nullable = false,
-        public ?string $note = null,
     ) {
     }
 
@@ -41,5 +45,22 @@ final class Column
     {
         // Always in the same order: PK, FK, UK.
         return \array_values(\array_filter(['PK', 'FK', 'UK'], fn (string $key): bool => isset($this->keys[$key])));
+    }
+
+    public function addNote(?string $note): self
+    {
+        if (null !== $note && '' !== $note) {
+            $this->notes[$note] = true;
+        }
+
+        return $this;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function getNotes(): array
+    {
+        return [...($this->nullable ? ['nullable'] : []), ...\array_keys($this->notes)];
     }
 }

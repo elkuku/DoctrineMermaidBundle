@@ -94,6 +94,17 @@ final class MermaidCommandTest extends TestCase
         self::assertFileDoesNotExist($this->dir.'/schema.mmd');
     }
 
+    public function testTheOptionsReplaceTheConfiguredLook(): void
+    {
+        $tester = $this->tester();
+
+        self::assertSame(Command::SUCCESS, $tester->execute(['--title' => 'Shop', '--direction' => 'LR']));
+        self::assertStringStartsWith("---\ntitle: \"Shop\"\nconfig:\n  er:\n    layoutDirection: LR\n---\nerDiagram\n", $tester->getDisplay());
+
+        self::assertSame(Command::INVALID, $tester->execute(['--theme' => 'pink']));
+        self::assertStringContainsString('The theme must be one of', $tester->getDisplay());
+    }
+
     /**
      * @param list<string> $exclude
      */

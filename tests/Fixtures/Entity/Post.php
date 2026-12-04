@@ -17,7 +17,7 @@ class Post
     #[ORM\Column(type: 'text')]
     public string $body = '';
 
-    #[ORM\ManyToOne, ORM\JoinColumn(nullable: false)]
+    #[ORM\ManyToOne(inversedBy: 'posts'), ORM\JoinColumn(nullable: false)]
     public User $author;
 
     #[ORM\ManyToOne]
