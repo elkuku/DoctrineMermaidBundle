@@ -1,0 +1,49 @@
+erDiagram
+    Animal {
+        integer id PK
+        string type "discriminator"
+        string name
+    }
+    Dog {
+        integer id PK, FK
+        boolean goodBoy
+    }
+    Post {
+        integer id PK
+        text body
+        integer author_id FK
+        integer editor_id FK "nullable"
+    }
+    post_tag {
+        integer post_id PK, FK
+        integer tag_id PK, FK
+    }
+    Profile {
+        integer id PK
+        integer user_id FK, UK "nullable"
+    }
+    Tag {
+        integer id PK
+        string name UK
+    }
+    user {
+        integer id PK
+        datetime_immutable createdAt
+        string email UK
+        string nickname "nullable"
+        string address_city "nullable"
+    }
+    Vehicle {
+        integer id PK
+        string kind "discriminator"
+        integer owner_id FK
+        integer seats "nullable"
+        float payload "nullable"
+    }
+    Animal ||--o| Dog : "extends"
+    Post ||--o{ post_tag : "tags"
+    Tag ||--o{ post_tag : "tags"
+    user |o--o{ Post : "editor"
+    user |o--o| Profile : "user"
+    user ||--o{ Post : "author"
+    user ||--o{ Vehicle : "owner"
