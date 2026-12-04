@@ -44,7 +44,7 @@ final class MermaidCommand extends Command
             ->addOption('exclude', 'x', InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'A table to leave out (default: the configured list)')
             ->addOption('title', null, InputOption::VALUE_REQUIRED, 'A title above the diagram')
             ->addOption('direction', null, InputOption::VALUE_REQUIRED, 'The layout direction: '.\implode(', ', DiagramOptions::DIRECTIONS))
-            ->addOption('theme', null, InputOption::VALUE_REQUIRED, 'The Mermaid theme: '.\implode(', ', DiagramOptions::THEMES).'. Without it, GitHub follows the reader\'s light or dark mode')
+            ->addOption('theme', null, InputOption::VALUE_REQUIRED, 'The Mermaid theme: '.\implode(', ', DiagramOptions::THEMES).". Without it, GitHub follows the reader's light or dark mode")
             ->addOption('output', 'o', InputOption::VALUE_REQUIRED, 'Where to write the diagram: a .md file gets it between its marker comments, any other file gets the bare diagram, "-" prints it (default: the configured file, else print)')
             ->setHelp(<<<'HELP'
                 The <info>%command.name%</info> command reads the Doctrine mapping, so it needs no database.
