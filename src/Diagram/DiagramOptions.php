@@ -10,6 +10,7 @@ namespace KuKu\DoctrineMermaidBundle\Diagram;
 final readonly class DiagramOptions
 {
     public const DIRECTIONS = ['TB', 'BT', 'LR', 'RL'];
+
     public const THEMES = ['default', 'neutral', 'dark', 'forest', 'base'];
 
     /**

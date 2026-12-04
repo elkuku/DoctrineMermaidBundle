@@ -43,7 +43,7 @@ class KuKuDoctrineMermaidBundle extends AbstractBundle
                     ->defaultNull()
                 ->end()
                 ->enumNode('theme')
-                    ->info('The Mermaid theme. Null lets GitHub follow the reader\'s light or dark mode.')
+                    ->info("The Mermaid theme. Null lets GitHub follow the reader's light or dark mode.")
                     ->values([null, ...DiagramOptions::THEMES])
                     ->defaultNull()
                 ->end()

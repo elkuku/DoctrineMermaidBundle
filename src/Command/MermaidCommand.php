@@ -83,8 +83,8 @@ final class MermaidCommand extends Command
                 $this->stringOption($input, 'direction') ?? $this->options->direction,
                 $this->stringOption($input, 'theme') ?? $this->options->theme,
             );
-        } catch (\InvalidArgumentException $exception) {
-            $io->error($exception->getMessage());
+        } catch (\InvalidArgumentException $invalidArgumentException) {
+            $io->error($invalidArgumentException->getMessage());
 
             return Command::INVALID;
         }
@@ -108,8 +108,8 @@ final class MermaidCommand extends Command
             }
             try {
                 $diagram = $this->injector->inject($markdown, $diagram);
-            } catch (\InvalidArgumentException $exception) {
-                $io->error(\sprintf('%s: %s', $target, $exception->getMessage()));
+            } catch (\InvalidArgumentException $invalidArgumentException) {
+                $io->error(\sprintf('%s: %s', $target, $invalidArgumentException->getMessage()));
 
                 return Command::FAILURE;
             }
