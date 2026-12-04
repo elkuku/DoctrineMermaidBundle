@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KuKu\DoctrineMermaidBundle\Diagram;
 
 use Doctrine\ORM\Mapping\ClassMetadata;
+use Doctrine\ORM\Mapping\DiscriminatorColumnMapping;
 use Doctrine\ORM\Mapping\JoinColumnMapping;
 use Doctrine\ORM\Mapping\ManyToManyOwningSideMapping;
 use Doctrine\ORM\Mapping\ToOneOwningSideMapping;
@@ -73,7 +74,7 @@ final class ErDiagramGenerator
             $this->addJoinedParent($metadata, $table);
         }
 
-        if (null !== $metadata->discriminatorColumn && !$isJoinedChild) {
+        if ($metadata->discriminatorColumn instanceof DiscriminatorColumnMapping && !$isJoinedChild) {
             $table->addColumn($metadata->discriminatorColumn->name, $metadata->discriminatorColumn->type, false)
                 ->note = 'discriminator';
         }
@@ -196,7 +197,7 @@ final class ErDiagramGenerator
      */
     private function getReferencedType(?ClassMetadata $target, JoinColumnMapping $joinColumn): string
     {
-        return null === $target ? 'integer' : $this->getColumnType($target, $joinColumn->referencedColumnName);
+        return $target instanceof ClassMetadata ? $this->getColumnType($target, $joinColumn->referencedColumnName) : 'integer';
     }
 
     /**

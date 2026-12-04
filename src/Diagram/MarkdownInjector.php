@@ -10,6 +10,7 @@ namespace KuKu\DoctrineMermaidBundle\Diagram;
 final class MarkdownInjector
 {
     public const START = '<!-- doctrine-mermaid:start -->';
+
     public const END = '<!-- doctrine-mermaid:end -->';
 
     /**
